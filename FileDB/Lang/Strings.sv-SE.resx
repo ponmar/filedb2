@@ -582,6 +582,9 @@
   <data name="ProgressDialogCancelButton" xml:space="preserve">
     <value>Avbryt</value>
   </data>
+  <data name="ProgressDialogOperationFailed" xml:space="preserve">
+    <value>Operationen misslyckades</value>
+  </data>
   <data name="ToolsFilesCollectionFilteringCopyButton" xml:space="preserve">
     <value>Kopiera fillista med ej längre tillämpliga filer</value>
   </data>
@@ -1141,6 +1144,12 @@ Lägg till nya filer i '{0}'.</value>
   </data>
   <data name="FilesUnableToCreateDatabaseBackup" xml:space="preserve">
     <value>Lyckades inte säkerhetskopiera databasen</value>
+  </data>
+  <data name="FilesDatabaseUnavailable" xml:space="preserve">
+    <value>Ingen databas är tillgänglig. Kontrollera att databasens filnamn matchar samlingsfilens namn, inklusive stora och små bokstäver.</value>
+  </data>
+  <data name="FilesSkippedPathsDuringScan" xml:space="preserve">
+    <value>{0} sökvägar kunde inte skannas och hoppades över.</value>
   </data>
   <data name="AddLocationLocationAlreadyAdded" xml:space="preserve">
     <value>Platsen '{0}' finns redan</value>

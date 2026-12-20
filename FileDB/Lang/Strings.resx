@@ -585,6 +585,9 @@
   <data name="ProgressDialogCancelButton" xml:space="preserve">
     <value>Cancel</value>
   </data>
+  <data name="ProgressDialogOperationFailed" xml:space="preserve">
+    <value>The operation failed</value>
+  </data>
   <data name="ToolsDatabaseBackupWarning1" xml:space="preserve">
     <value>Database recovery must be done manually if needed. Backup of your files collection, settings and database to external media should be done continuously!</value>
   </data>
@@ -1142,6 +1145,12 @@ Add new files to '{0}'.</value>
   </data>
   <data name="FilesUnableToCreateDatabaseBackup" xml:space="preserve">
     <value>Unable to create database backup</value>
+  </data>
+  <data name="FilesDatabaseUnavailable" xml:space="preserve">
+    <value>No database is available. Verify that the database file name matches the collection file name, including letter casing.</value>
+  </data>
+  <data name="FilesSkippedPathsDuringScan" xml:space="preserve">
+    <value>{0} paths could not be scanned and were skipped.</value>
   </data>
   <data name="FilesAddingFile" xml:space="preserve">
     <value>Adding file {0} / {1}</value>

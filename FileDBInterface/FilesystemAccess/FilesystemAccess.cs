@@ -13,9 +13,14 @@ namespace FileDBInterface.FilesystemAccess;
 
 public class FilesystemAccess : IFilesystemAccess
 {
+    private const int MaxDirectoryTraversalDepth = 256;
+
     public IFileSystem FileSystem { get; }
+    public IReadOnlyList<string> LastSkippedPaths => skippedPaths;
+
     private readonly ILogger logger;
     private readonly string filesRootDirectory;
+    private readonly List<string> skippedPaths = [];
 
     public FilesystemAccess(IFileSystem fileSystem, ILoggerFactory loggerFactory, string filesRootDirectory)
     {
@@ -35,14 +40,22 @@ public class FilesystemAccess : IFilesystemAccess
 
     public IEnumerable<string> ListNewFilesystemFiles(string path, IEnumerable<string> blacklistedFilePathPatterns, IEnumerable<string> whitelistedFilePathPatterns, bool includeHiddenDirectories, IFilesAccess filesDbAccess)
     {
-        if (!path.StartsWith(filesRootDirectory))
+        skippedPaths.Clear();
+
+        if (!FilesystemPathUtils.IsSameOrDescendant(path, filesRootDirectory))
         {
             yield break;
         }
 
-        foreach (var filename in FileSystem.Directory.GetFiles(path, "*.*", SearchOption.AllDirectories))
+        foreach (var filename in EnumerateFiles(path))
         {
             var internalPath = ToInternalFilesPath(filename);
+            if (internalPath is null)
+            {
+                AddSkippedPath(filename, null);
+                continue;
+            }
+
             if (PathIsApplicable(internalPath, blacklistedFilePathPatterns, whitelistedFilePathPatterns, includeHiddenDirectories) &&
                 // TODO: optimize by adding check if path exists
                 filesDbAccess.GetFileByPath(internalPath) is null)
@@ -89,7 +102,94 @@ public class FilesystemAccess : IFilesystemAccess
     public IEnumerable<string> ListAllFilesystemDirectories()
     {
         var dirs = FileSystem.Directory.GetDirectories(filesRootDirectory, "*", SearchOption.AllDirectories);
-        return dirs.Select(p => ToInternalFilesPath(p));
+        return dirs.Select(ToInternalFilesPath).OfType<string>();
+    }
+
+    private IEnumerable<string> EnumerateFiles(string rootDirectory)
+    {
+        var pendingDirectories = new Stack<(string Path, int Depth)>();
+        var visitedDirectories = new HashSet<string>(OperatingSystem.IsWindows()
+            ? StringComparer.OrdinalIgnoreCase
+            : StringComparer.Ordinal);
+        pendingDirectories.Push((rootDirectory, 0));
+
+        while (pendingDirectories.Count > 0)
+        {
+            var (currentDirectory, depth) = pendingDirectories.Pop();
+            if (depth > MaxDirectoryTraversalDepth)
+            {
+                AddSkippedPath(currentDirectory, null);
+                continue;
+            }
+
+            if (!visitedDirectories.Add(NormalizeTraversalPath(currentDirectory)))
+            {
+                continue;
+            }
+
+            string[] files;
+            try
+            {
+                files = FileSystem.Directory.GetFiles(currentDirectory);
+            }
+            catch (Exception e) when (IsFilesystemAccessException(e))
+            {
+                AddSkippedPath(currentDirectory, e);
+                continue;
+            }
+
+            foreach (var file in files)
+            {
+                yield return file;
+            }
+
+            string[] subDirectories;
+            try
+            {
+                subDirectories = FileSystem.Directory.GetDirectories(currentDirectory);
+            }
+            catch (Exception e) when (IsFilesystemAccessException(e))
+            {
+                AddSkippedPath(currentDirectory, e);
+                continue;
+            }
+
+            foreach (var subDirectory in subDirectories)
+            {
+                pendingDirectories.Push((subDirectory, depth + 1));
+            }
+        }
+    }
+
+    private string NormalizeTraversalPath(string path)
+    {
+        try
+        {
+            return Path.GetFullPath(path).Replace('\\', '/').TrimEnd('/');
+        }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            logger.LogWarning(e, "Unable to normalize directory path while scanning: {Path}", path);
+            return path.Replace('\\', '/').TrimEnd('/');
+        }
+    }
+
+    private void AddSkippedPath(string path, Exception? exception)
+    {
+        skippedPaths.Add(path);
+        if (exception is null)
+        {
+            logger.LogWarning("Skipping path while scanning: {Path}", path);
+        }
+        else
+        {
+            logger.LogWarning(exception, "Skipping inaccessible path while scanning: {Path}", path);
+        }
+    }
+
+    private static bool IsFilesystemAccessException(Exception e)
+    {
+        return e is IOException or UnauthorizedAccessException or DirectoryNotFoundException or PathTooLongException;
     }
 
     public IEnumerable<FileModel> GetFilesMissingInFilesystem(IEnumerable<FileModel> allFiles)
@@ -119,13 +219,10 @@ public class FilesystemAccess : IFilesystemAccess
         return path.Length > 1 && path[1] == ':' ? path[2..] : path;
     }
 
-    private string ToInternalFilesPath(string path)
+    private string? ToInternalFilesPath(string path)
     {
-        if (path.StartsWith(filesRootDirectory))
-        {
-            path = path[filesRootDirectory.Length..];
-        }
-        return FixInternalPath(path);
+        var internalPath = FilesystemPathUtils.ToRelativeInternalPath(path, filesRootDirectory);
+        return internalPath is null ? null : FixInternalPath(internalPath);
     }
 
     private static string FixInternalPath(string internalPath)

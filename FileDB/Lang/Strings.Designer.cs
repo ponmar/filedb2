@@ -1545,6 +1545,24 @@ namespace FileDB.Lang {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to No database is available. Verify that the database file name matches the collection file name, including letter casing..
+        /// </summary>
+        public static string FilesDatabaseUnavailable {
+            get {
+                return ResourceManager.GetString("FilesDatabaseUnavailable", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} paths could not be scanned and were skipped..
+        /// </summary>
+        public static string FilesSkippedPathsDuringScan {
+            get {
+                return ResourceManager.GetString("FilesSkippedPathsDuringScan", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Audio.
         /// </summary>
         public static string FileTypeAudio {
@@ -2261,6 +2279,15 @@ namespace FileDB.Lang {
         public static string ProgressDialogCancelButton {
             get {
                 return ResourceManager.GetString("ProgressDialogCancelButton", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The operation failed.
+        /// </summary>
+        public static string ProgressDialogOperationFailed {
+            get {
+                return ResourceManager.GetString("ProgressDialogOperationFailed", resourceCulture);
             }
         }
         

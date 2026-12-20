@@ -3,11 +3,9 @@ using Avalonia.Interactivity;
 using Avalonia.Data;
 using Avalonia.Threading;
 using System;
-using System.Linq;
 using FileDB.ViewModels.Search;
 using FileDB.ViewModels.Search.File;
 using FileDBInterface.Model;
-using FileDB.Model;
 using FileDB.Infrastructure;
 using System.Diagnostics.CodeAnalysis;
 
@@ -17,7 +15,6 @@ namespace FileDB.Views.Search;
 public partial class FileView : UserControl
 {
     private FileViewModel? viewModel;
-    private IDatabaseAccessProvider? dbAccessProvider;
 
     public FileView()
     {
@@ -26,8 +23,6 @@ public partial class FileView : UserControl
         {
             viewModel = ServiceLocator.Resolve<FileViewModel>();
             DataContext = viewModel;
-            
-            dbAccessProvider = ServiceLocator.Resolve<IDatabaseAccessProvider>();
             
             // Wire up event handlers after the canvas is loaded
             this.Loaded += OnLoaded;
@@ -78,28 +73,10 @@ public partial class FileView : UserControl
 
     private void OnBoundingBoxSaved(int personId, PersonBoundingBox bbox)
     {
-        if (viewModel?.SelectedFile is null || dbAccessProvider is null)
+        if (viewModel?.SelectedFile is null)
             return;
 
-        var fileId = viewModel.SelectedFile.Id;
-        
-        // Check if the person is already in the file; if not, add them
-        if (!dbAccessProvider.DbAccess.GetPersonsFromFile(fileId).Any(p => p.Id == personId))
-        {
-            dbAccessProvider.DbAccess.InsertFilePerson(fileId, personId);
-        }
-        
-        dbAccessProvider.DbAccess.UpdateFilePersonBoundingBox(fileId, personId, bbox);
-        
-        // Reload bounding boxes using the ViewModel's method which properly notifies bindings
-        viewModel.LoadFilePersonBoundingBoxes(fileId);
-        
-        // Clear placement state
-        viewModel.IsPlacingBoundingBox = false;
-        viewModel.PlacingPersonId = -1;
-        
-        // Notify that bbox state has changed
-        Messenger.Send(new BoundingBoxStateChanged(fileId, personId, HasBbox: true));
+        viewModel.SavePersonBoundingBox(personId, bbox);
         
         // Get canvas reference
         var canvas = this.FindControl<Views.Search.File.BoundingBoxCanvas>("BboxCanvas");

@@ -340,6 +340,28 @@ public partial class FileViewModel : ObservableObject
         ImageHeight = 1.0;
     }
 
+    public void SavePersonBoundingBox(int personId, PersonBoundingBox boundingBox)
+    {
+        if (SelectedFile is null)
+        {
+            return;
+        }
+
+        var fileId = SelectedFile.Id;
+        if (!dbAccessProvider.DbAccess.GetPersonsFromFile(fileId).Any(person => person.Id == personId))
+        {
+            dbAccessProvider.DbAccess.InsertFilePerson(fileId, personId);
+        }
+
+        dbAccessProvider.DbAccess.UpdateFilePersonBoundingBox(fileId, personId, boundingBox);
+
+        IsPlacingBoundingBox = false;
+        PlacingPersonId = -1;
+
+        Messenger.Send<FileEdited>();
+        Messenger.Send(new BoundingBoxStateChanged(fileId, personId, HasBbox: true));
+    }
+
     public virtual void LoadFilePersonBoundingBoxes(int fileId)
     {
         var bboxes = dbAccessProvider.DbAccess.GetFilePersonBoundingBoxes(fileId);
@@ -465,6 +487,5 @@ public partial class FileViewModel : ObservableObject
         criteriaViewModel.AddTimeSearchFilter(time);
     }
 }
-
 
 

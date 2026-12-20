@@ -187,7 +187,7 @@ public class NoDatabaseAccess : IDatabaseAccess
 
     public int InsertFile(string internalPath, string? description, IFilesystemAccess fileSystemAccess, bool findMetadata)
     {
-        return 0;
+        throw new InvalidOperationException("No database is available.");
     }
 
     public void UpdateFileFromMetaData(int id, IFilesystemAccess filesystemAccess)

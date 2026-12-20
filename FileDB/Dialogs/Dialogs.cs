@@ -9,20 +9,25 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform.Storage;
+using FileDB.Lang;
 using FileDB.ViewModels.Dialogs;
 using FileDB.ViewModels.Search;
 using FileDB.Views.Dialogs;
 using FileDB.Views.Search.File;
+using FileDBInterface.FilesystemAccess;
 using FileDBInterface.Model;
 using FluentValidation.Results;
+using Microsoft.Extensions.Logging;
 using MsBox.Avalonia;
 using MsBox.Avalonia.Enums;
 
 namespace FileDB.Dialogs;
 
 [ExcludeFromCodeCoverage]
-public class Dialogs : IDialogs
+public class Dialogs(ILoggerFactory loggerFactory) : IDialogs
 {
+    private readonly ILogger logger = loggerFactory.CreateLogger<Dialogs>();
+
     public async Task ShowInfoDialogAsync(string message)
     {
         await ShowMessageBoxAsync(message, ButtonEnum.Ok, Icon.Info);
@@ -76,7 +81,11 @@ public class Dialogs : IDialogs
                 var worker = new BackgroundWorker();
                 var progress = new Progress<string>(x => splash.Text.Text = x);
                 worker.DoWork += (s, workerArgs) => work(progress);
-                worker.RunWorkerCompleted += (s, workerArgs) => splash.Close();
+                worker.RunWorkerCompleted += async (s, workerArgs) =>
+                {
+                    splash.Close();
+                    await ShowProgressErrorAsync(workerArgs.Error);
+                };
                 worker.RunWorkerAsync();
             };
 
@@ -98,7 +107,16 @@ public class Dialogs : IDialogs
                 var worker = new BackgroundWorker();
                 var progress = new Progress<string>(x => splash.Text.Text = x);
                 worker.DoWork += (s, workerArgs) => work(progress, cts.Token);
-                worker.RunWorkerCompleted += (s, workerArgs) => splash.Close();
+                worker.RunWorkerCompleted += async (s, workerArgs) =>
+                {
+                    splash.Close();
+                    if (workerArgs.Error is OperationCanceledException)
+                    {
+                        return;
+                    }
+
+                    await ShowProgressErrorAsync(workerArgs.Error);
+                };
                 worker.RunWorkerAsync();
             };
 
@@ -139,13 +157,12 @@ public class Dialogs : IDialogs
     public async Task<string?> ShowBrowseExistingSubDirectoryDialogAsync(string title, string rootDirectory)
     {
         var selectedDir = await ShowBrowseExistingDirectoryDialogAsync(title, rootDirectory);
-        if (selectedDir is null || !selectedDir.StartsWith(rootDirectory, StringComparison.OrdinalIgnoreCase))
+        if (selectedDir is null || !FilesystemPathUtils.IsSameOrDescendant(selectedDir, rootDirectory))
         {
             return null;
         }
-        var subDir = selectedDir.Substring(rootDirectory.Length).TrimStart(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar);
-        subDir = subDir.Replace(@"\", "/");
-        return subDir;
+
+        return FilesystemPathUtils.ToRelativeInternalPath(selectedDir, rootDirectory);
     }
 
     public async Task<string?> ShowSaveFileDialogAsync(string title, string suggestedFileName, string extension, string extensionDescription)
@@ -244,5 +261,16 @@ public class Dialogs : IDialogs
         {
             await window.ShowDialog(parent);
         }
+    }
+
+    private async Task ShowProgressErrorAsync(Exception? exception)
+    {
+        if (exception is null)
+        {
+            return;
+        }
+
+        logger.LogError(exception, "Progress dialog work failed");
+        await ShowErrorDialogAsync(Strings.ProgressDialogOperationFailed, exception);
     }
 }

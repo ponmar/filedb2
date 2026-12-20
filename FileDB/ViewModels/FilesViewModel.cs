@@ -19,6 +19,7 @@ using FileDB.Services;
 using FileDB.Validators;
 using FileDBInterface.Exceptions;
 using FileDBInterface.Extensions;
+using FileDBInterface.FilesystemAccess;
 using FileDBInterface.Model;
 using FileDBInterface.Utils;
 
@@ -52,7 +53,7 @@ public partial class FilesViewModel : ObservableValidator
     [ObservableProperty]
     public partial bool ReadOnly { get; set; }
 
-    public bool CanImportNewFiles => !ReadOnly && SelectedFiles.Count > 0;
+    public bool CanImportNewFiles => !ReadOnly && DatabaseAvailable && SelectedFiles.Count > 0;
 
     private readonly IConfigProvider configProvider;
     private readonly IDatabaseAccessProvider dbAccessProvider;
@@ -61,6 +62,7 @@ public partial class FilesViewModel : ObservableValidator
     private readonly IFileSystem fileSystem;
     private readonly ICriteriaViewModel criteriaViewModel;
     private readonly IFileBackup fileBackup;
+    private bool DatabaseAvailable => dbAccessProvider.DbAccess is not NoDatabaseAccess;
 
     public FilesViewModel(IConfigProvider configProvider, IDatabaseAccessProvider dbAccessProvider, IFilesystemAccessProvider filesystemAccessProvider, IDialogs dialogs, IFileSystem fileSystem, ICriteriaViewModel criteriaViewModel, IFileBackup fileBackup)
     {
@@ -79,6 +81,7 @@ public partial class FilesViewModel : ObservableValidator
         {
             SubdirToScan = configProvider.FilePaths.FilesRootDir;
             ReadOnly = configProvider.Config.ReadOnly;
+            OnPropertyChanged(nameof(CanImportNewFiles));
         });
 
         ValidateAllProperties();
@@ -118,7 +121,7 @@ public partial class FilesViewModel : ObservableValidator
             await dialogs.ShowErrorDialogAsync(Strings.FilesSpecifiedDirectoryDoesNotExist);
             return;
         }
-        if (!SubdirToScan.StartsWith(configProvider.FilePaths.FilesRootDir))
+        if (!FilesystemPathUtils.IsSameOrDescendant(SubdirToScan, configProvider.FilePaths.FilesRootDir))
         {
             await dialogs.ShowErrorDialogAsync(string.Format(Strings.FilesSpecifiedDirectoryIsNotWithinTheConfiguredFilesRootDirectory, configProvider.FilePaths.FilesRootDir));
             return;
@@ -139,6 +142,7 @@ public partial class FilesViewModel : ObservableValidator
 
         var blacklistedFilePathPatterns = configProvider.Config.BlacklistedFilePathPatterns.Split(";");
         var whitelistedFilePathPatterns = configProvider.Config.WhitelistedFilePathPatterns.Split(";");
+        List<string> skippedPaths = [];
 
         await dialogs.ShowProgressDialogAsync(progress =>
         {
@@ -146,16 +150,30 @@ public partial class FilesViewModel : ObservableValidator
 
             foreach (var internalFilePath in filesystemAccessProvider.FilesystemAccess.ListNewFilesystemFiles(pathToScan, blacklistedFilePathPatterns, whitelistedFilePathPatterns, configProvider.Config.IncludeHiddenDirectories, dbAccessProvider.DbAccess))
             {
+                var dateModified = TryGetDateModified(internalFilePath);
+                if (dateModified is null)
+                {
+                    skippedPaths.Add(internalFilePath);
+                    continue;
+                }
+
                 Dispatcher.UIThread.Invoke(() =>
                 {
-                    NewFiles.Add(new NewFile(internalFilePath, GetDateModified(internalFilePath)));
+                    NewFiles.Add(new NewFile(internalFilePath, dateModified));
                 });
                 progress.Report(string.Format(Strings.FilesScanningNewFiles, NewFiles.Count));
             }
 
+            skippedPaths.AddRange(filesystemAccessProvider.FilesystemAccess.LastSkippedPaths ?? []);
+
             Dispatcher.UIThread.Invoke(async () =>
             {
                 OnPropertyChanged(nameof(NewFiles));
+
+                if (skippedPaths.Count > 0)
+                {
+                    await dialogs.ShowWarningDialogAsync(string.Format(Strings.FilesSkippedPathsDuringScan, skippedPaths.Distinct().Count()));
+                }
 
                 if (NewFiles.Count == 0)
                 {
@@ -188,6 +206,12 @@ public partial class FilesViewModel : ObservableValidator
     [RelayCommand]
     private async Task ImportNewFilesAsync()
     {
+        if (!DatabaseAvailable)
+        {
+            await dialogs.ShowErrorDialogAsync(Strings.FilesDatabaseUnavailable);
+            return;
+        }
+
         if (!await dialogs.ShowConfirmDialogAsync(string.Format(Strings.FilesAddMetaDataFromFiles, SelectedFiles.Count)))
         {
             return;
@@ -202,6 +226,8 @@ public partial class FilesViewModel : ObservableValidator
             await dialogs.ShowErrorDialogAsync(Strings.FilesUnableToCreateDatabaseBackup, e);
             return;
         }
+
+        DataValidationException? validationException = null;
 
         await dialogs.ShowProgressDialogAsync(progress =>
         {
@@ -257,16 +283,14 @@ public partial class FilesViewModel : ObservableValidator
             }
             catch (DataValidationException e)
             {
-                Dispatcher.UIThread.Invoke(() =>
-                {
-                    dialogs.ShowErrorDialogAsync(e.Message);
-                    foreach (var selectedFile in SelectedFiles.ToList())
-                    {
-                        NewFiles.Remove(selectedFile);
-                    }
-                });
+                validationException = e;
             }
         });
+
+        if (validationException is not null)
+        {
+            await dialogs.ShowErrorDialogAsync(validationException.Message);
+        }
     }
 
     [RelayCommand]
@@ -293,5 +317,17 @@ public partial class FilesViewModel : ObservableValidator
         var path = filesystemAccessProvider.FilesystemAccess.ToAbsolutePath(internalPath);
         var dateModified = fileSystem.File.GetLastWriteTime(path);
         return dateModified.ToDateAndTime();
+    }
+
+    private string? TryGetDateModified(string internalPath)
+    {
+        try
+        {
+            return GetDateModified(internalPath);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or DirectoryNotFoundException or PathTooLongException)
+        {
+            return null;
+        }
     }
 }

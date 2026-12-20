@@ -355,6 +355,57 @@ public class FileViewModelTests : IDisposable
     }
 
     [Fact]
+    public void SavePersonBoundingBox_AddsPersonAndRefreshesOverlayAndBoundingBoxes()
+    {
+        var persons = new List<PersonModel>();
+        var boundingBoxes = new List<(int PersonId, PersonBoundingBox BoundingBox)>();
+        var person = new PersonModel { Id = 2, ShortName = "Alice", FullName = "Alice Smith" };
+        var boundingBox = new PersonBoundingBox(0.1, 0.2, 0.3, 0.4);
+        A.CallTo(() => fakeDbAccessProvider.DbAccess.GetPersonsFromFile(1)).Returns(persons);
+        A.CallTo(() => fakeDbAccessProvider.DbAccess.GetPersonById(2)).Returns(person);
+        A.CallTo(() => fakeDbAccessProvider.DbAccess.GetFilePersonBoundingBoxes(1)).Returns(boundingBoxes);
+        A.CallTo(() => fakeDbAccessProvider.DbAccess.InsertFilePerson(1, 2))
+            .Invokes(() => persons.Add(person));
+        A.CallTo(() => fakeDbAccessProvider.DbAccess.UpdateFilePersonBoundingBox(1, 2, boundingBox))
+            .Invokes(() => boundingBoxes.Add((2, boundingBox)));
+        var vm = CreateViewModel();
+        SelectFile(new FileModel { Id = 1, Path = "photo.jpg" });
+        vm.IsPlacingBoundingBox = true;
+        vm.PlacingPersonId = 2;
+        var recorder = new SingleEventRecorder<BoundingBoxStateChanged>();
+
+        vm.SavePersonBoundingBox(2, boundingBox);
+
+        Assert.Collection(vm.Persons, item => Assert.Equal("Alice Smith", item.Label));
+        Assert.Collection(vm.FilePersonBoundingBoxes, item =>
+        {
+            Assert.Equal(person, item.Person);
+            Assert.Equal(boundingBox, item.BBox);
+        });
+        Assert.False(vm.IsPlacingBoundingBox);
+        Assert.Equal(-1, vm.PlacingPersonId);
+        Assert.Equal(new BoundingBoxStateChanged(1, 2, true), recorder.AssertEventRecorded());
+        A.CallTo(() => fakeDbAccessProvider.DbAccess.InsertFilePerson(1, 2)).MustHaveHappenedOnceExactly();
+        A.CallTo(() => fakeDbAccessProvider.DbAccess.UpdateFilePersonBoundingBox(1, 2, boundingBox)).MustHaveHappenedOnceExactly();
+    }
+
+    [Fact]
+    public void SavePersonBoundingBox_AlreadyLinkedPerson_DoesNotInsertDuplicate()
+    {
+        var person = new PersonModel { Id = 2, ShortName = "Alice", FullName = "Alice Smith" };
+        A.CallTo(() => fakeDbAccessProvider.DbAccess.GetPersonsFromFile(1)).Returns([person]);
+        var vm = CreateViewModel();
+        SelectFile(new FileModel { Id = 1, Path = "photo.jpg" });
+        var boundingBox = new PersonBoundingBox(0.1, 0.2, 0.3, 0.4);
+
+        vm.SavePersonBoundingBox(2, boundingBox);
+
+        A.CallTo(() => fakeDbAccessProvider.DbAccess.InsertFilePerson(1, 2)).MustNotHaveHappened();
+        A.CallTo(() => fakeDbAccessProvider.DbAccess.UpdateFilePersonBoundingBox(1, 2, boundingBox)).MustHaveHappenedOnceExactly();
+        Assert.Collection(vm.Persons, item => Assert.Equal("Alice Smith", item.Label));
+    }
+
+    [Fact]
     public void CloseFile_InternalPathIsCleared()
     {
         var vm = CreateViewModel();

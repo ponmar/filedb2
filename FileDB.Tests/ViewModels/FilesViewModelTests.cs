@@ -3,6 +3,7 @@ using FileDB.Dialogs;
 using FileDB.Model;
 using FileDB.ViewModels;
 using FileDBInterface.DatabaseAccess;
+using FileDBInterface.Exceptions;
 using FileDBInterface.FilesystemAccess;
 using FileDB.Services;
 using FileDB.Lang;
@@ -57,6 +58,33 @@ public class FilesViewModelTests
         viewModel.ReadOnly = true;
 
         Assert.False(viewModel.CanImportNewFiles);
+    }
+
+    [Fact]
+    public void CanImportNewFiles_WithMissingDatabase_ReturnsFalse()
+    {
+        A.CallTo(() => dbAccessProvider.DbAccess).Returns(new NoDatabaseAccess());
+        var viewModel = new FilesViewModel(configProvider, dbAccessProvider, filesystemAccessProvider, dialogs, fileSystem, criteriaViewModel, A.Fake<IFileBackup>());
+        viewModel.SelectedFiles.Add(new NewFile("a.jpg", "2025-01-01"));
+
+        Assert.False(viewModel.CanImportNewFiles);
+    }
+
+    [Fact]
+    public void CanImportNewFiles_RefreshesWhenDatabaseBecomesAvailable()
+    {
+        var databaseAvailable = false;
+        A.CallTo(() => dbAccessProvider.DbAccess)
+            .ReturnsLazily(() => databaseAvailable ? dbAccess : new NoDatabaseAccess());
+        var viewModel = new FilesViewModel(configProvider, dbAccessProvider, filesystemAccessProvider, dialogs, fileSystem, criteriaViewModel, A.Fake<IFileBackup>());
+        viewModel.SelectedFiles.Add(new NewFile("a.jpg", "2025-01-01"));
+
+        Assert.False(viewModel.CanImportNewFiles);
+
+        databaseAvailable = true;
+        Messenger.Send<ConfigUpdated>();
+
+        Assert.True(viewModel.CanImportNewFiles);
     }
 
     [Fact]
@@ -163,6 +191,21 @@ public class FilesViewModelTests
     }
 
     [Fact]
+    public async Task ImportNewFilesAsync_WithMissingDatabase_ShowsErrorAndDoesNotCreateBackup()
+    {
+        A.CallTo(() => dbAccessProvider.DbAccess).Returns(new NoDatabaseAccess());
+        var backup = A.Fake<IFileBackup>();
+        var viewModel = new FilesViewModel(configProvider, dbAccessProvider, filesystemAccessProvider, dialogs, fileSystem, criteriaViewModel, backup);
+        viewModel.SelectedFiles.Add(new NewFile("a.jpg", "2025-01-01"));
+
+        await viewModel.ImportNewFilesCommand.ExecuteAsync(null);
+
+        A.CallTo(() => dialogs.ShowErrorDialogAsync(Strings.FilesDatabaseUnavailable)).MustHaveHappenedOnceExactly();
+        A.CallTo(() => dialogs.ShowConfirmDialogAsync(A<string>._)).MustNotHaveHappened();
+        A.CallTo(() => backup.CreateBackup(A<string>._)).MustNotHaveHappened();
+    }
+
+    [Fact]
     public async Task RemoveFileListMethod_InvalidInput_ShowsError()
     {
         var viewModel = new FilesViewModel(configProvider, dbAccessProvider, filesystemAccessProvider, dialogs, fileSystem, criteriaViewModel, A.Fake<IFileBackup>())
@@ -231,6 +274,28 @@ public class FilesViewModelTests
     }
 
     [Fact]
+    public async Task ScanNewFilesAsync_WithSkippedPaths_ShowsWarningAndKeepsAccessibleFiles()
+    {
+        A.CallTo(() => dialogs.ShowConfirmDialogAsync(A<string>._)).Returns(true);
+        A.CallTo(() => dialogs.ShowProgressDialogAsync(A<Action<IProgress<string>>>._))
+            .Invokes((Action<IProgress<string>> work) => work(new Progress<string>(_ => { })))
+            .Returns(Task.CompletedTask);
+        A.CallTo(() => filesystemAccess.ListNewFilesystemFiles(A<string>._, A<IEnumerable<string>>._, A<IEnumerable<string>>._, A<bool>._, A<IDatabaseAccess>._))
+            .Returns(["a.jpg"]);
+        A.CallTo(() => filesystemAccess.LastSkippedPaths).Returns(["blocked"]);
+        var file = A.Fake<IFile>();
+        A.CallTo(() => fileSystem.File).Returns(file);
+        A.CallTo(() => file.GetLastWriteTime(A<string>._)).Returns(new DateTime(2026, 1, 2, 3, 4, 5));
+
+        var viewModel = new FilesViewModel(configProvider, dbAccessProvider, filesystemAccessProvider, dialogs, fileSystem, criteriaViewModel, A.Fake<IFileBackup>());
+
+        await viewModel.ScanNewFilesAsync("/files");
+
+        Assert.Contains(viewModel.NewFiles, x => x.Path == "a.jpg");
+        A.CallTo(() => dialogs.ShowWarningDialogAsync(A<string>.That.Contains("1"))).MustHaveHappenedOnceExactly();
+    }
+
+    [Fact]
     public async Task ImportNewFilesAsync_BackupFails_ShowsErrorAndDoesNotInsert()
     {
         A.CallTo(() => dialogs.ShowConfirmDialogAsync(A<string>._)).Returns(true);
@@ -243,6 +308,27 @@ public class FilesViewModelTests
 
         A.CallTo(() => dialogs.ShowErrorDialogAsync(Strings.FilesUnableToCreateDatabaseBackup, A<Exception>._)).MustHaveHappenedOnceExactly();
         A.CallTo(() => dbAccess.InsertFile(A<string>._, A<string?>._, A<IFilesystemAccess>._, A<bool>._)).MustNotHaveHappened();
+    }
+
+    [Fact]
+    public async Task ImportNewFilesAsync_DataValidationFails_ShowsErrorAndKeepsSelectionInNewFiles()
+    {
+        A.CallTo(() => dialogs.ShowConfirmDialogAsync(A<string>._)).Returns(true);
+        A.CallTo(() => dialogs.ShowProgressDialogAsync(A<Action<IProgress<string>>>._))
+            .Invokes((Action<IProgress<string>> work) => work(new Progress<string>(_ => { })))
+            .Returns(Task.CompletedTask);
+        A.CallTo(() => dbAccess.GetLocations()).Returns([]);
+        A.CallTo(() => dbAccess.InsertFile(A<string>._, A<string?>._, A<IFilesystemAccess>._, A<bool>._))
+            .Throws(new DataValidationException("No such file"));
+        var viewModel = new FilesViewModel(configProvider, dbAccessProvider, filesystemAccessProvider, dialogs, fileSystem, criteriaViewModel, A.Fake<IFileBackup>());
+        var newFile = new NewFile("a.jpg", "date");
+        viewModel.NewFiles.Add(newFile);
+        viewModel.SelectedFiles.Add(newFile);
+
+        await viewModel.ImportNewFilesCommand.ExecuteAsync(null);
+
+        Assert.Contains(newFile, viewModel.NewFiles);
+        A.CallTo(() => dialogs.ShowErrorDialogAsync("No such file")).MustHaveHappenedOnceExactly();
     }
 
     [Fact]
@@ -274,5 +360,3 @@ public class FilesViewModelTests
         A.CallTo(() => criteriaViewModel.SearchForFilesAsync("1;2")).MustHaveHappenedOnceExactly();
     }
 }
-
-

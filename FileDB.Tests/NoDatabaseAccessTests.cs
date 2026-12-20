@@ -236,12 +236,13 @@ public class NoDatabaseAccessTests
         Assert.Empty(sut.SearchFilesWithMissingData());
     }
 
-    // --- File mutations (void / return 0) ---
+    // --- File mutations ---
 
     [Fact]
-    public void InsertFile_ReturnsZero()
+    public void InsertFile_ThrowsWhenDatabaseIsUnavailable()
     {
-        Assert.Equal(0, sut.InsertFile("path/file.jpg", null, null!, findMetadata: false));
+        Assert.Throws<InvalidOperationException>(() =>
+            sut.InsertFile("path/file.jpg", null, null!, findMetadata: false));
     }
 
     [Fact]

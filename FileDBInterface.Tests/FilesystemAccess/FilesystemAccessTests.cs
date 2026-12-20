@@ -684,6 +684,41 @@ public class FilesystemAccessTests
         Assert.Empty(result);
     }
 
+    [Fact]
+    public void ListNewFilesystemFiles_WithInaccessibleSubdirectory_ReturnsAccessibleFilesAndTracksSkippedPath()
+    {
+        // Arrange
+        var rootDirectory = @"C:\files";
+        var inaccessibleDirectory = @"C:\files\blocked";
+        var nestedDirectory = @"C:\files\nested";
+        var fileSystem = A.Fake<IFileSystem>();
+        var directory = A.Fake<IDirectory>();
+        A.CallTo(() => fileSystem.Directory).Returns(directory);
+        A.CallTo(() => directory.Exists(rootDirectory)).Returns(true);
+        A.CallTo(() => directory.GetFiles(rootDirectory)).Returns([@"C:\files\root.jpg"]);
+        A.CallTo(() => directory.GetDirectories(rootDirectory)).Returns([inaccessibleDirectory, nestedDirectory]);
+        A.CallTo(() => directory.GetFiles(inaccessibleDirectory)).Throws(new UnauthorizedAccessException("Access denied"));
+        A.CallTo(() => directory.GetFiles(nestedDirectory)).Returns([@"C:\files\nested\photo.jpg"]);
+        A.CallTo(() => directory.GetDirectories(nestedDirectory)).Returns([]);
+        var filesystemAccess = CreateFilesystemAccess(fileSystem, rootDirectory: rootDirectory);
+
+        var dbAccess = A.Fake<IFilesAccess>();
+        A.CallTo(() => dbAccess.GetFileByPath(A<string>._)).Returns(null);
+
+        // Act
+        var result = filesystemAccess.ListNewFilesystemFiles(
+            rootDirectory,
+            Array.Empty<string>(),
+            Array.Empty<string>(),
+            includeHiddenDirectories: true,
+            dbAccess).ToList();
+
+        // Assert
+        Assert.Contains("root.jpg", result);
+        Assert.Contains("nested/photo.jpg", result);
+        Assert.Contains(inaccessibleDirectory, filesystemAccess.LastSkippedPaths);
+    }
+
     #endregion
 
     #region ParseFileMetadata Tests

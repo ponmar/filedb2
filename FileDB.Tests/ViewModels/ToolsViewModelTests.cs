@@ -381,8 +381,6 @@ public class ToolsViewModelTests
         viewModel.ReloadExifForFilesCommand.Execute(null);
 
         Assert.NotNull(summary);
-        Assert.Contains($"Errors:{Environment.NewLine}", summary);
-        Assert.DoesNotContain(@"Errors:\n", summary);
+        Assert.Matches(@"Errors:\r?\n", summary);
     }
 }
-
