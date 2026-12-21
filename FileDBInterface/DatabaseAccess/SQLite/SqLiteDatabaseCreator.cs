@@ -1,4 +1,5 @@
-﻿using System.Data.SQLite;
+﻿using System;
+using System.Data.SQLite;
 using System.Data;
 using Dapper;
 using Microsoft.Extensions.Logging;
@@ -28,12 +29,18 @@ public class SqLiteDatabaseCreator : IDatabaseCreator
 
     public IDbConnection CreateInMemory()
     {
-        var connectionString = "Data Source=:memory:;foreign keys=true";
-        var connection = new SQLiteConnection(connectionString);
-        connection.Open();
-        connection.Query(DatabaseCreationSql);
-        connection.Execute($"pragma user_version = {SqLiteDatabaseMigrator.SupportedVersion};");
-        return connection;
+        var connection = CreateConnection("Data Source=:memory:;foreign keys=true");
+        try
+        {
+            connection.Query(DatabaseCreationSql);
+            connection.Execute($"pragma user_version = {SqLiteDatabaseMigrator.SupportedVersion};");
+            return connection;
+        }
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
     }
 
     internal static IDbConnection CreateConnection(string database)
@@ -41,17 +48,12 @@ public class SqLiteDatabaseCreator : IDatabaseCreator
         var connectionString = database.Contains('=')
             ? database
             : $"Data Source={database};foreign keys = true";
-        return new SQLiteConnection(connectionString);
+        return OpenConnection(connectionString);
     }
 
-    // Pooling=False ensures the file handle is released immediately on Dispose, which is
-    // required for migration write connections: a pooled handle left open by a previous read
-    // would cause "database is locked" when a write transaction is started.
     internal static IDbConnection CreateMigrationConnection(string database)
     {
-        var connection = new SQLiteConnection($"Data Source={database};foreign keys=true;Pooling=False");
-        connection.Open();
-        return connection;
+        return CreateConnection(database);
     }
 
     internal static IDbConnection CreateReadOnlyConnection(string database)
@@ -59,7 +61,37 @@ public class SqLiteDatabaseCreator : IDatabaseCreator
         var connectionString = database.Contains('=')
             ? database
             : $"Data Source={database};Mode=ReadOnly;foreign keys = true";
-        return new SQLiteConnection(connectionString);
+        return OpenConnection(connectionString);
+    }
+
+    private static IDbConnection OpenConnection(string connectionString)
+    {
+        var builder = new SQLiteConnectionStringBuilder(connectionString)
+        {
+            Pooling = false,
+            JournalMode = SQLiteJournalModeEnum.Delete
+        };
+        var connection = new SQLiteConnection(builder.ConnectionString);
+        try
+        {
+            connection.Open();
+            var journalMode = connection.ExecuteScalar<string>("PRAGMA journal_mode = DELETE;");
+            if (!string.Equals(journalMode, "delete", StringComparison.OrdinalIgnoreCase))
+            {
+                // In-memory databases cannot use a disk-backed rollback journal.
+                var filename = connection.QuerySingle<string>("SELECT file FROM pragma_database_list WHERE name = 'main';");
+                if (!string.Equals(journalMode, "memory", StringComparison.OrdinalIgnoreCase) || !string.IsNullOrEmpty(filename))
+                {
+                    throw new InvalidOperationException($"Unable to set SQLite journal mode to DELETE (actual mode: {journalMode}).");
+                }
+            }
+            return connection;
+        }
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
     }
 
     public const string DatabaseCreationSql = @"

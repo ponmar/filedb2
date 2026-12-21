@@ -372,7 +372,6 @@ public class SqLiteDatabaseAccess : IDatabaseAccess
         try
         {
             using var connection = SqLiteDatabaseCreator.CreateConnection(database);
-            connection.Open();
             var files = new FileModel() { Id = default, Path = internalPath, Description = description, Datetime = fileMetadata.Datetime, Position = fileMetadata.Position, Orientation = fileMetadata.Orientation };
             var sql = "insert into [files] (Path, Description, Datetime, Position, Orientation) values (@Path, @Description, @Datetime, @Position, @Orientation)";
             connection.Execute(sql, files);
@@ -623,7 +622,6 @@ public class SqLiteDatabaseAccess : IDatabaseAccess
         try
         {
             using var connection = SqLiteDatabaseCreator.CreateConnection(database);
-            connection.Open();
             var sql = "insert into [persons] (ShortName, FullName, Description, DateOfBirth, Deceased, ProfileFileId, Sex) values (@ShortName, @FullName, @Description, @DateOfBirth, @Deceased, @ProfileFileId, @Sex)";
             connection.Execute(sql, person);
             var newId = (int)connection.ExecuteScalar<long>("select last_insert_rowid()");
@@ -712,7 +710,6 @@ public class SqLiteDatabaseAccess : IDatabaseAccess
         try
         {
             using var connection = SqLiteDatabaseCreator.CreateConnection(database);
-            connection.Open();
             var sql = "insert into [locations] (Name, Description, Position) values (@Name, @Description, @Position)";
             connection.Execute(sql, location);
             var newId = (int)connection.ExecuteScalar<long>("select last_insert_rowid()");
@@ -802,7 +799,6 @@ public class SqLiteDatabaseAccess : IDatabaseAccess
         try
         {
             using var connection = SqLiteDatabaseCreator.CreateConnection(database);
-            connection.Open();
             var sql = "insert into [tags] (Name) values (@Name)";
             connection.Execute(sql, tag);
             var newId = (int)connection.ExecuteScalar<long>("select last_insert_rowid()");

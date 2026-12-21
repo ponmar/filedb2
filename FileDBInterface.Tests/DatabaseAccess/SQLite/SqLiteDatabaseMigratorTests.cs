@@ -33,12 +33,18 @@ public class SqLiteDatabaseMigratorTests : IDisposable
         return connection;
     }
 
-    [Fact]
-    public void Migrate_LegacyVersion0Database_MigratesToSupportedVersion()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Migrate_LegacyVersion0Database_MigratesToSupportedVersion(bool useWal)
     {
         SQLiteConnection.CreateFile(databasePath);
         using (var setupConnection = OpenConnection(databasePath))
         {
+            if (useWal)
+            {
+                Assert.Equal("wal", setupConnection.ExecuteScalar<string>("PRAGMA journal_mode = WAL;"));
+            }
             setupConnection.Execute("""
                 create table persons(
                     Id integer primary key autoincrement not null,
@@ -68,6 +74,7 @@ public class SqLiteDatabaseMigratorTests : IDisposable
         Assert.Null(migrationResult[1].Exception);
 
         using var verifyConnection = OpenConnection(databasePath);
+        Assert.Equal("delete", verifyConnection.ExecuteScalar<string>("PRAGMA journal_mode;"));
         var dbVersion = verifyConnection.ExecuteScalar<int>("pragma user_version;");
         Assert.Equal(SqLiteDatabaseMigrator.SupportedVersion, dbVersion);
 
