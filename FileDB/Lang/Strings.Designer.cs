@@ -1260,6 +1260,15 @@ namespace FileDB.Lang {
                 return ResourceManager.GetString("FileInfoTitle", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add file list search filter.
+        /// </summary>
+        public static string FilesAddFileListSearchFilter {
+            get {
+                return ResourceManager.GetString("FilesAddFileListSearchFilter", resourceCulture);
+            }
+        }
         
         /// <summary>
         ///   Looks up a localized string similar to Adding file {0} / {1}.
@@ -1276,6 +1285,15 @@ namespace FileDB.Lang {
         public static string FilesAddMetaDataForSelectedFilesButton {
             get {
                 return ResourceManager.GetString("FilesAddMetaDataForSelectedFilesButton", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Add selected files to the database. Disabled in read-only mode..
+        /// </summary>
+        public static string FilesAddMetaDataForSelectedFilesToolTip {
+            get {
+                return ResourceManager.GetString("FilesAddMetaDataForSelectedFilesToolTip", resourceCulture);
             }
         }
         
@@ -1296,13 +1314,22 @@ namespace FileDB.Lang {
                 return ResourceManager.GetString("FilesAddMetaDataTitle", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Advanced.
+        /// </summary>
+        public static string FilesAdvancedTitle {
+            get {
+                return ResourceManager.GetString("FilesAdvancedTitle", resourceCulture);
+            }
+        }
         
         /// <summary>
-        ///   Looks up a localized string similar to Browse....
+        ///   Looks up a localized string similar to Browse subdirectory....
         /// </summary>
-        public static string FilesBrowseButton {
+        public static string FilesBrowseSubDirectoryButton {
             get {
-                return ResourceManager.GetString("FilesBrowseButton", resourceCulture);
+                return ResourceManager.GetString("FilesBrowseSubDirectoryButton", resourceCulture);
             }
         }
         
@@ -1363,32 +1390,32 @@ namespace FileDB.Lang {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Find....
+        ///   Looks up a localized string similar to Find all new files from collection....
         /// </summary>
-        public static string FilesFindButton {
+        public static string FilesFindAllNewButton {
             get {
-                return ResourceManager.GetString("FilesFindButton", resourceCulture);
+                return ResourceManager.GetString("FilesFindAllNewButton", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to From files collection:.
+        ///   Looks up a localized string similar to Find all new files from subdirectory....
         /// </summary>
-        public static string FilesFromFilesCollectionLabel {
+        public static string FilesFindNewFromSubDirectoryButton {
             get {
-                return ResourceManager.GetString("FilesFromFilesCollectionLabel", resourceCulture);
+                return ResourceManager.GetString("FilesFindNewFromSubDirectoryButton", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to From files collection sub directory:.
+        ///   Looks up a localized string similar to Add selected files before searching or adding a filter..
         /// </summary>
-        public static string FilesFromFilesCollectionSubDirectoryLabel {
+        public static string FilesImportedFileListRequiredToolTip {
             get {
-                return ResourceManager.GetString("FilesFromFilesCollectionSubDirectoryLabel", resourceCulture);
+                return ResourceManager.GetString("FilesImportedFileListRequiredToolTip", resourceCulture);
             }
         }
-        
+
         /// <summary>
         ///   Looks up a localized string similar to Include available meta-data (recommended).
         /// </summary>
@@ -2677,7 +2704,7 @@ namespace FileDB.Lang {
                 return ResourceManager.GetString("SearchForAddedFilesButton", resourceCulture);
             }
         }
-        
+
         /// <summary>
         ///   Looks up a localized string similar to Search for files within selected directory.
         /// </summary>

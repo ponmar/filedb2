@@ -10,6 +10,9 @@ using FileDB.Lang;
 using System.IO.Abstractions;
 using FileDB.Infrastructure;
 using Xunit;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 
 namespace FileDB.Tests.ViewModels;
 
@@ -101,6 +104,166 @@ public class FilesViewModelTests
         viewModel.SelectNoneCommand.Execute(null);
 
         Assert.Empty(viewModel.SelectedFiles);
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, null)]
+    [InlineData(2, true)]
+    public void ToggleAllFilesSelection_TracksSelectionAndTogglesAll(int selectedCount, bool? expectedState)
+    {
+        var viewModel = new FilesViewModel(configProvider, dbAccessProvider, filesystemAccessProvider, dialogs, fileSystem, criteriaViewModel, A.Fake<IFileBackup>());
+        viewModel.NewFiles.Add(new NewFile("a.jpg", "2025-01-01"));
+        viewModel.NewFiles.Add(new NewFile("b.jpg", "2025-01-02"));
+        foreach (var file in viewModel.NewFiles.Take(selectedCount))
+        {
+            viewModel.SelectedFiles.Add(file);
+        }
+
+        Assert.Equal(expectedState, viewModel.AllFilesSelected);
+
+        viewModel.ToggleAllFilesSelectionCommand.Execute(null);
+
+        if (expectedState == true)
+        {
+            Assert.Empty(viewModel.SelectedFiles);
+            Assert.False(viewModel.AllFilesSelected);
+        }
+        else
+        {
+            Assert.Equal(viewModel.NewFiles, viewModel.SelectedFiles);
+            Assert.True(viewModel.AllFilesSelected);
+        }
+    }
+
+    [Fact]
+    public void AllFilesSelected_NotifiesWhenSelectionOrDisplayedFilesChange()
+    {
+        var viewModel = new FilesViewModel(configProvider, dbAccessProvider, filesystemAccessProvider, dialogs, fileSystem, criteriaViewModel, A.Fake<IFileBackup>());
+        var states = new List<bool?>();
+        viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(FilesViewModel.AllFilesSelected))
+            {
+                states.Add(viewModel.AllFilesSelected);
+            }
+        };
+        var first = new NewFile("a.jpg", "2025-01-01");
+        var second = new NewFile("b.jpg", "2025-01-02");
+
+        viewModel.NewFiles.Add(first);
+        viewModel.SelectedFiles.Add(first);
+        viewModel.NewFiles.Add(second);
+        viewModel.SelectedFiles.Add(second);
+        viewModel.SelectedFiles.Remove(first);
+        viewModel.SelectedFiles.Clear();
+
+        Assert.Equal(new bool?[] { false, true, null, true, null, false }, states);
+    }
+
+    [Fact]
+    public void NewFiles_MovedRemovedReplacedOrCleared_KeepsSelectionConsistent()
+    {
+        var viewModel = new FilesViewModel(configProvider, dbAccessProvider, filesystemAccessProvider, dialogs, fileSystem, criteriaViewModel, A.Fake<IFileBackup>());
+        viewModel.NewFiles.Add(new NewFile("a.jpg", "2025-01-01"));
+        viewModel.NewFiles.Add(new NewFile("b.jpg", "2025-01-02"));
+        viewModel.SelectAllCommand.Execute(null);
+
+        viewModel.NewFiles.Move(0, 1);
+
+        Assert.Equal(2, viewModel.SelectedFiles.Count);
+        Assert.True(viewModel.AllFilesSelected);
+
+        viewModel.NewFiles.RemoveAt(0);
+
+        Assert.Equal(viewModel.NewFiles, viewModel.SelectedFiles);
+        Assert.True(viewModel.AllFilesSelected);
+
+        viewModel.NewFiles[0] = new NewFile("c.jpg", "2025-01-03");
+
+        Assert.Empty(viewModel.SelectedFiles);
+        Assert.False(viewModel.AllFilesSelected);
+
+        viewModel.ToggleAllFilesSelectionCommand.Execute(null);
+        viewModel.NewFiles.Clear();
+
+        Assert.Empty(viewModel.SelectedFiles);
+        Assert.False(viewModel.AllFilesSelected);
+        Assert.False(viewModel.CanImportNewFiles);
+    }
+
+    [Fact]
+    public void ToggleAllFilesSelectionCommand_OnlyEnabledForNonEmptyList()
+    {
+        var viewModel = new FilesViewModel(configProvider, dbAccessProvider, filesystemAccessProvider, dialogs, fileSystem, criteriaViewModel, A.Fake<IFileBackup>());
+        var enabledStates = new List<bool>();
+        viewModel.ToggleAllFilesSelectionCommand.CanExecuteChanged += (_, _) =>
+            enabledStates.Add(viewModel.ToggleAllFilesSelectionCommand.CanExecute(null));
+
+        Assert.False(viewModel.ToggleAllFilesSelectionCommand.CanExecute(null));
+        Assert.False(viewModel.AllFilesSelected);
+
+        viewModel.NewFiles.Add(new NewFile("a.jpg", "2025-01-01"));
+        viewModel.NewFiles.Clear();
+
+        Assert.Equal(new[] { true, false }, enabledStates);
+    }
+
+    [Fact]
+    public void SelectionCheckBox_ClicksToggleAllAndTrackManualSelection()
+    {
+        var viewModel = new FilesViewModel(configProvider, dbAccessProvider, filesystemAccessProvider, dialogs, fileSystem, criteriaViewModel, A.Fake<IFileBackup>());
+        var listBox = new ListBox
+        {
+            SelectionMode = SelectionMode.Multiple,
+            ItemsSource = viewModel.NewFiles,
+            SelectedItems = viewModel.SelectedFiles
+        };
+        var checkbox = new SelectionCheckBox
+        {
+            IsThreeState = true,
+            Command = viewModel.ToggleAllFilesSelectionCommand
+        };
+        using var binding = checkbox.Bind(ToggleButton.IsCheckedProperty,
+            new Avalonia.Data.Binding(nameof(FilesViewModel.AllFilesSelected)) { Source = viewModel, Mode = Avalonia.Data.BindingMode.OneWay });
+        using var enabledBinding = checkbox.Bind(CheckBox.IsEnabledProperty,
+            new Avalonia.Data.Binding("NewFiles.Count") { Source = viewModel, Mode = Avalonia.Data.BindingMode.OneWay });
+
+        Assert.False(checkbox.IsEffectivelyEnabled);
+        Assert.False(checkbox.IsChecked);
+        viewModel.NewFiles.Add(new NewFile("a.jpg", "2025-01-01"));
+        viewModel.NewFiles.Add(new NewFile("b.jpg", "2025-01-02"));
+        Assert.True(checkbox.IsEffectivelyEnabled);
+
+        checkbox.PerformClick();
+        Assert.Equal(viewModel.NewFiles, viewModel.SelectedFiles);
+        Assert.True(checkbox.IsChecked);
+
+        listBox.SelectedItems!.RemoveAt(0);
+        Assert.Null(checkbox.IsChecked);
+
+        checkbox.PerformClick();
+        Assert.Equal(viewModel.NewFiles, viewModel.SelectedFiles);
+        Assert.True(checkbox.IsChecked);
+
+        checkbox.PerformClick();
+        Assert.Empty(viewModel.SelectedFiles);
+        Assert.False(checkbox.IsChecked);
+
+        checkbox.PerformClick();
+        viewModel.NewFiles.RemoveAt(0);
+        Assert.Equal(viewModel.NewFiles, viewModel.SelectedFiles);
+        Assert.True(checkbox.IsChecked);
+
+        viewModel.NewFiles.Clear();
+        Assert.Empty(viewModel.SelectedFiles);
+        Assert.False(checkbox.IsChecked);
+        Assert.False(checkbox.IsEffectivelyEnabled);
+    }
+
+    private sealed class SelectionCheckBox : CheckBox
+    {
+        public void PerformClick() => OnClick();
     }
 
     [Fact]
@@ -358,5 +521,18 @@ public class FilesViewModelTests
         viewModel.SearchImportedFileListCommand.Execute(null);
 
         A.CallTo(() => criteriaViewModel.SearchForFilesAsync("1;2")).MustHaveHappenedOnceExactly();
+    }
+
+    [Fact]
+    public void AddImportedFileListSearchFilter_CallsCriteriaWithImportedIds()
+    {
+        var viewModel = new FilesViewModel(configProvider, dbAccessProvider, filesystemAccessProvider, dialogs, fileSystem, criteriaViewModel, A.Fake<IFileBackup>())
+        {
+            ImportedFileList = "1;2",
+        };
+
+        viewModel.AddImportedFileListSearchFilterCommand.Execute(null);
+
+        A.CallTo(() => criteriaViewModel.AddFileListSearchFilter("1;2")).MustHaveHappenedOnceExactly();
     }
 }

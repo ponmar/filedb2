@@ -68,6 +68,22 @@ public class CriteriaViewModelTests : IDisposable
     }
 
     [Fact]
+    public void AddFileListSearchFilter_AppendsFileListFilterWithoutReplacingExistingFilters()
+    {
+        var viewModel = new CriteriaViewModel(dialogs, dbAccessProvider, searchResultRepoManagement);
+        var existingFilter = viewModel.FilterSettings[0];
+
+        viewModel.AddFileListSearchFilter("1;2");
+
+        Assert.Equal(2, viewModel.FilterSettings.Count);
+        Assert.Same(existingFilter, viewModel.FilterSettings[0]);
+        Assert.True(existingFilter.IsFirstFilter);
+        Assert.False(viewModel.FilterSettings[1].IsFirstFilter);
+        var fileListFilter = Assert.IsType<FileListViewModel>(viewModel.FilterSettings[1].FilterViewModel);
+        Assert.Equal("1;2", fileListFilter.FileListIds);
+    }
+
+    [Fact]
     public void AddAndRemoveFilter_UpdatesFirstFilterAndRemovability()
     {
         var viewModel = new CriteriaViewModel(dialogs, dbAccessProvider, searchResultRepoManagement);

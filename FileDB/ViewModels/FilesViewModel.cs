@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.ComponentModel.DataAnnotations;
 using System.IO;
 using System.IO.Abstractions;
@@ -34,6 +35,10 @@ public partial class FilesViewModel : ObservableValidator
     public ObservableCollection<NewFile> NewFiles { get; } = [];
 
     public ObservableCollection<NewFile> SelectedFiles { get; } = [];
+
+    public bool? AllFilesSelected => NewFiles.Count == 0 || SelectedFiles.Count == 0
+        ? false
+        : SelectedFiles.Count == NewFiles.Count ? true : null;
 
     [ObservableProperty]
     public partial string ImportResult { get; set; } = string.Empty;
@@ -75,7 +80,12 @@ public partial class FilesViewModel : ObservableValidator
         this.fileBackup = fileBackup;
         SubdirToScan = configProvider.FilePaths.FilesRootDir;
         ReadOnly = configProvider.Config.ReadOnly;
-        SelectedFiles.CollectionChanged += (_, _) => OnPropertyChanged(nameof(CanImportNewFiles));
+        SelectedFiles.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(CanImportNewFiles));
+            OnPropertyChanged(nameof(AllFilesSelected));
+        };
+        NewFiles.CollectionChanged += OnNewFilesCollectionChanged;
 
         this.RegisterForEvent<ConfigUpdated>((x) =>
         {
@@ -90,6 +100,24 @@ public partial class FilesViewModel : ObservableValidator
     partial void OnReadOnlyChanged(bool value)
     {
         OnPropertyChanged(nameof(CanImportNewFiles));
+    }
+
+    private void OnNewFilesCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.Action == NotifyCollectionChangedAction.Reset)
+        {
+            SelectedFiles.Clear();
+        }
+        else if (e.Action != NotifyCollectionChangedAction.Move && e.OldItems is not null)
+        {
+            foreach (NewFile file in e.OldItems)
+            {
+                SelectedFiles.Remove(file);
+            }
+        }
+
+        OnPropertyChanged(nameof(AllFilesSelected));
+        ToggleAllFilesSelectionCommand.NotifyCanExecuteChanged();
     }
 
     [RelayCommand]
@@ -185,6 +213,21 @@ public partial class FilesViewModel : ObservableValidator
                 }
             });
         });
+    }
+
+    private bool CanToggleAllFilesSelection() => NewFiles.Count > 0;
+
+    [RelayCommand(CanExecute = nameof(CanToggleAllFilesSelection))]
+    private void ToggleAllFilesSelection()
+    {
+        if (AllFilesSelected == true)
+        {
+            SelectNone();
+        }
+        else
+        {
+            SelectAll();
+        }
     }
 
     [RelayCommand]
@@ -295,6 +338,9 @@ public partial class FilesViewModel : ObservableValidator
 
     [RelayCommand]
     private void SearchImportedFileList() => criteriaViewModel.SearchForFilesAsync(ImportedFileList);
+
+    [RelayCommand]
+    private void AddImportedFileListSearchFilter() => criteriaViewModel.AddFileListSearchFilter(ImportedFileList);
 
     [RelayCommand]
     private async Task RemoveFileListMethodAsync()

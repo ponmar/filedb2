@@ -18,6 +18,7 @@ namespace FileDB.ViewModels;
 public interface ICriteriaViewModel
 {
     Task SearchForFilesAsync(string fileList);
+    void AddFileListSearchFilter(string fileList);
     Task SearchForPersonAsync(PersonModel person);
     Task SearchForPersonGroupAsync(IEnumerable<PersonModel> persons);
     Task SearchForLocationAsync(LocationModel location);
@@ -229,6 +230,8 @@ public partial class CriteriaViewModel : ObservableObject, ICriteriaViewModel
         AddFileListFilterFor(fileList);
         await FindFilesFromFiltersAsync();
     }
+
+    public void AddFileListSearchFilter(string fileList) => AddFileListFilterFor(fileList);
 
     public async Task SearchForPersonAsync(PersonModel person)
     {

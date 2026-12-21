@@ -14,25 +14,33 @@
 				<TextBlock Text="{x:Static lang:Strings.FilesAddMetaDataTitle}" Classes="PageSubHeader"/>
 					<Border Classes="BorderGroup">
 					<StackPanel Orientation="Vertical">
-						<TextBlock Text="{x:Static lang:Strings.FilesInfoText}" Classes="PageTextBlock"/>
 						<WrapPanel Orientation="Horizontal">
-							<TextBlock Text="{x:Static lang:Strings.FilesFromFilesCollectionLabel}" VerticalAlignment="Center" Classes="PageTextBlock"/>
-							<Button Classes="PageButton" Command="{Binding ScanNewFilesCommand}" Content="{x:Static lang:Strings.FilesFindButton}"/>
+							<Button Classes="PageButton" Width="72" Height="72" FontSize="32" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Command="{Binding ScanNewFilesCommand}" ToolTip.Tip="{x:Static lang:Strings.FilesFindAllNewButton}" Content="&#x1F50D;"/>
+							<Button Classes="PageButton" Width="72" Height="72" FontSize="32" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Command="{Binding ImportNewFilesCommand}" IsEnabled="{Binding CanImportNewFiles}" ToolTip.Tip="{x:Static lang:Strings.FilesAddMetaDataForSelectedFilesToolTip}" ToolTip.ShowOnDisabled="True" Content="&#10133;"/>
 						</WrapPanel>
-						<WrapPanel Orientation="Horizontal">
-							<TextBlock Text="{x:Static lang:Strings.FilesFromFilesCollectionSubDirectoryLabel}" VerticalAlignment="Center" Classes="PageTextBlock"/>
-							<TextBox Width="250" Margin="5" Text="{Binding SubdirToScan}" VerticalContentAlignment="Center"/>
-							<Button Classes="PageButton" Command="{Binding BrowseSubDirectoryCommand}" Content="{x:Static lang:Strings.FilesBrowseButton}"/>
-							<Button Classes="PageButton" Command="{Binding ScanNewFilesInDirectoryCommand}" IsEnabled="{Binding SubdirToScan, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Content="{x:Static lang:Strings.FilesFindButton}"/>
-						</WrapPanel>
-						<CheckBox IsChecked="{Binding FindFileMetadata}" Classes="PageCheckBox">
-							<TextBlock Classes="PageTextBlock" ToolTip.Tip="{x:Static lang:Strings.FilesIncludeMetaDataToolTip}" Text="{x:Static lang:Strings.FilesIncludeMetaDataLabel}"/>
-						</CheckBox>
-						<WrapPanel Orientation="Horizontal">
-							<Button Classes="PageButton" IsEnabled="{Binding NewFiles.Count}" Content="{x:Static lang:Strings.FilesSelectAllButton}" Command="{Binding SelectAllCommand}" />
-							<Button Classes="PageButton" IsEnabled="{Binding NewFiles.Count}" Content="{x:Static lang:Strings.FilesDeselectAllButton}" Command="{Binding SelectNoneCommand}"/>
-							<Button Classes="PageButton" Command="{Binding ImportNewFilesCommand}" IsEnabled="{Binding CanImportNewFiles}" ToolTip.Tip="Import the selected files into the database. Disabled in readonly mode." ToolTip.ShowOnDisabled="True" Content="{x:Static lang:Strings.FilesAddMetaDataForSelectedFilesButton}"/>
-							<Button Classes="PageButton" Command="{Binding SearchImportedFileListCommand}" IsEnabled="{Binding ImportedFileList, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" Content="{x:Static lang:Strings.SearchForAddedFilesButton}"/>
+						<Expander Header="{x:Static lang:Strings.FilesAdvancedTitle}" IsExpanded="False">
+							<StackPanel Orientation="Vertical">
+								<WrapPanel Orientation="Horizontal">
+									<TextBox Width="250" Margin="5" Text="{Binding SubdirToScan}" VerticalContentAlignment="Center" VerticalAlignment="Center"/>
+									<Button Classes="PageButton" Margin="0 10 10 10" VerticalAlignment="Center" Command="{Binding BrowseSubDirectoryCommand}" Content="{x:Static lang:Strings.FilesBrowseSubDirectoryButton}"/>
+									<Button Classes="PageButton" Width="72" Height="72" FontSize="32" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Command="{Binding ScanNewFilesInDirectoryCommand}" IsEnabled="{Binding SubdirToScan, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" ToolTip.Tip="{x:Static lang:Strings.FilesFindNewFromSubDirectoryButton}" ToolTip.ShowOnDisabled="True" Content="&#x1F50D;"/>
+								</WrapPanel>
+								<CheckBox IsChecked="{Binding FindFileMetadata}" Classes="PageCheckBox">
+									<TextBlock Classes="PageTextBlock" ToolTip.Tip="{x:Static lang:Strings.FilesIncludeMetaDataToolTip}" Text="{x:Static lang:Strings.FilesIncludeMetaDataLabel}"/>
+								</CheckBox>
+							</StackPanel>
+						</Expander>
+						<WrapPanel Orientation="Horizontal" IsVisible="{Binding NewFiles.Count}">
+							<CheckBox Classes="PageCheckBox" IsEnabled="{Binding NewFiles.Count}" IsThreeState="True" IsChecked="{Binding AllFilesSelected, Mode=OneWay}" Content="{x:Static lang:Strings.FilesSelectAllButton}" Command="{Binding ToggleAllFilesSelectionCommand}"/>
+							<Button Classes="PageButton" Content="...">
+								<Button.Flyout>
+									<MenuFlyout>
+										<MenuItem Header="{x:Static lang:Strings.SearchForAddedFilesButton}" Command="{Binding SearchImportedFileListCommand}" IsEnabled="{Binding ImportedFileList, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" ToolTip.Tip="{x:Static lang:Strings.FilesImportedFileListRequiredToolTip}" ToolTip.ShowOnDisabled="True"/>
+										<MenuItem Header="-"/>
+										<MenuItem Header="{x:Static lang:Strings.FilesAddFileListSearchFilter}" Command="{Binding AddImportedFileListSearchFilterCommand}" IsEnabled="{Binding ImportedFileList, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" ToolTip.Tip="{x:Static lang:Strings.FilesImportedFileListRequiredToolTip}" ToolTip.ShowOnDisabled="True"/>
+									</MenuFlyout>
+								</Button.Flyout>
+							</Button>
 						</WrapPanel>
 						<TextBlock Classes="PageTextBlock" Text="{Binding ImportResult}" IsVisible="{Binding ImportResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
 						<ListBox Margin="10" ItemsSource="{Binding NewFiles}" IsVisible="{Binding NewFiles.Count}" SelectionMode="Multiple" Grid.IsSharedSizeScope="True" SelectedItems="{Binding SelectedFiles}">

@@ -618,14 +618,20 @@
   <data name="FilesAddMetaDataTitle" xml:space="preserve">
     <value>Lägg till metadata</value>
   </data>
+  <data name="FilesAdvancedTitle" xml:space="preserve">
+    <value>Avancerat</value>
+  </data>
   <data name="FilesRemoveMetaDataTitle" xml:space="preserve">
     <value>Ta bort metadata</value>
   </data>
-  <data name="FilesFindButton" xml:space="preserve">
-    <value>Hitta...</value>
+  <data name="FilesFindAllNewButton" xml:space="preserve">
+    <value>Hitta alla nya filer från filsamlingen...</value>
   </data>
-  <data name="FilesBrowseButton" xml:space="preserve">
-    <value>Bläddra...</value>
+  <data name="FilesFindNewFromSubDirectoryButton" xml:space="preserve">
+    <value>Hitta alla nya filer från underkatalogen...</value>
+  </data>
+  <data name="FilesBrowseSubDirectoryButton" xml:space="preserve">
+    <value>Bläddra i underkatalog...</value>
   </data>
   <data name="FilesSelectAllButton" xml:space="preserve">
     <value>Välj alla</value>
@@ -636,8 +642,14 @@
   <data name="FilesAddMetaDataForSelectedFilesButton" xml:space="preserve">
     <value>Lägg till valda filer...</value>
   </data>
+  <data name="FilesAddMetaDataForSelectedFilesToolTip" xml:space="preserve">
+    <value>Lägg till valda filer i databasen. Inaktiverad i skrivskyddat läge.</value>
+  </data>
   <data name="SearchForAddedFilesButton" xml:space="preserve">
     <value>Sök efter tillagda filer</value>
+  </data>
+  <data name="FilesAddFileListSearchFilter" xml:space="preserve">
+    <value>Lägg till filliste-sökfilter</value>
   </data>
   <data name="FilesRemoveButton" xml:space="preserve">
     <value>Ta bort...</value>
@@ -645,11 +657,8 @@
   <data name="FilesInfoText" xml:space="preserve">
     <value>Kontrollera dina inställningar för att justera vilka filer som kommer att listas.</value>
   </data>
-  <data name="FilesFromFilesCollectionLabel" xml:space="preserve">
-    <value>Från filsamling:</value>
-  </data>
-  <data name="FilesFromFilesCollectionSubDirectoryLabel" xml:space="preserve">
-    <value>Från filsamlingens underkatalog:</value>
+  <data name="FilesImportedFileListRequiredToolTip" xml:space="preserve">
+    <value>Lägg till valda filer innan du söker eller lägger till ett sökfilter.</value>
   </data>
   <data name="FilesIncludeMetaDataToolTip" xml:space="preserve">
     <value>Aktivera tolkning av tid och GPS-position från fil Exif-data och tidsstämpel via sökväg</value>
@@ -1111,7 +1120,9 @@
   <data name="FilesFindAllFiles" xml:space="preserve">
     <value>Hitta alla filer, som inte ännu importerats, från '{0}'?
 
-Detta kan vara mycket långsamt för en stor fil-samling eller om åtkomsten till filerna är långsam (till exempel när de delas via en nätverks-utdelning).</value>
+Detta kan vara mycket långsamt för en stor fil-samling eller om åtkomsten till filerna är långsam (till exempel när de delas via en nätverks-utdelning).
+
+Kontrollera dina inställningar för att justera vilka filer som kommer att listas.</value>
   </data>
   <data name="FilesNoDirectorySpecified" xml:space="preserve">
     <value>Ingen katalog angiven</value>
