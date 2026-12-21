@@ -132,7 +132,7 @@ public partial class ToolsViewModel : ObservableObject
 
         if (fileSystem.Directory.Exists(configProvider.FilePaths.FilesRootDir))
         {
-            foreach (var backupFile in fileBackup.ListAvailableBackupFiles(configProvider.FilePaths.DatabasePath))
+            foreach (var backupFile in fileBackup.ListAvailableBackupFiles(configProvider.FilePaths.DatabasePath).OrderByDescending(x => x.Timestamp))
             {
                 BackupFiles.Add(backupFile);
             }

@@ -8,6 +8,7 @@ using FileDBInterface.DatabaseAccess.SQLite;
 using FileDBInterface.FilesystemAccess;
 using FileDBInterface.Model;
 using FileDB.Services;
+using FileDB.Lang;
 
 namespace FileDB.Tests.ViewModels;
 
@@ -88,7 +89,66 @@ public class ToolsViewModelTests
         A.CallTo(() => dialogs.ShowInfoDialogAsync(A<string>._)).MustNotHaveHappened();
     }
 
+    // --- BackupFiles ---
+
+    [Fact]
+    public void BackupFiles_UnsortedBackups_ShowsNewestFirst()
+    {
+        SetupFilePaths();
+        A.CallTo(() => fileSystem.Directory.Exists(configProvider.FilePaths.FilesRootDir)).Returns(true);
+        var oldest = new BackupFile("oldest.db", new DateTime(2026, 1, 1));
+        var middle = new BackupFile("middle.db", new DateTime(2026, 1, 2));
+        var newest = new BackupFile("newest.db", new DateTime(2026, 1, 3));
+        A.CallTo(() => fileBackup.ListAvailableBackupFiles(configProvider.FilePaths.DatabasePath))
+            .Returns([middle, oldest, newest]);
+
+        var viewModel = CreateViewModel();
+
+        Assert.Equal(new[] { newest, middle, oldest }, viewModel.BackupFiles);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BackupFiles_EmptyOrSingleBackup_PreservesContentsAndHeader(bool hasBackup)
+    {
+        SetupFilePaths();
+        A.CallTo(() => fileSystem.Directory.Exists(configProvider.FilePaths.FilesRootDir)).Returns(true);
+        List<BackupFile> backups = hasBackup
+            ? [new BackupFile("backup.db", new DateTime(2026, 1, 1))]
+            : [];
+        A.CallTo(() => fileBackup.ListAvailableBackupFiles(configProvider.FilePaths.DatabasePath))
+            .Returns(backups);
+
+        var viewModel = CreateViewModel();
+
+        Assert.Equal(backups, viewModel.BackupFiles);
+        Assert.Equal(hasBackup ? Strings.ToolsDatabaseBackupFilesLabel : Strings.ToolsDatabaseBackupNoFilesFound,
+            viewModel.BackupListHeader);
+    }
+
     // --- CreateDatabaseBackupCommand ---
+
+    [Fact]
+    public async Task CreateDatabaseBackupCommand_BackupCreated_RefreshesNewestFirstWithoutDuplicates()
+    {
+        SetupFilePaths();
+        SetupProgressDialogToExecuteWork();
+        A.CallTo(() => fileSystem.Directory.Exists(configProvider.FilePaths.FilesRootDir)).Returns(true);
+        var oldest = new BackupFile("oldest.db", new DateTime(2026, 1, 1));
+        var middle = new BackupFile("middle.db", new DateTime(2026, 1, 2));
+        var newest = new BackupFile("newest.db", new DateTime(2026, 1, 3));
+        List<BackupFile> backups = [middle, oldest];
+        A.CallTo(() => fileBackup.ListAvailableBackupFiles(configProvider.FilePaths.DatabasePath))
+            .Returns(backups);
+        A.CallTo(() => fileBackup.CreateBackup(configProvider.FilePaths.DatabasePath))
+            .Invokes(() => backups.Add(newest));
+        var viewModel = CreateViewModel();
+
+        await viewModel.CreateDatabaseBackupCommand.ExecuteAsync(null);
+
+        Assert.Equal(new[] { newest, middle, oldest }, viewModel.BackupFiles);
+    }
 
     [Fact]
     public void CreateDatabaseBackupCommand_BackupCreated_ShowsInfoAndDismissesNotifications()
