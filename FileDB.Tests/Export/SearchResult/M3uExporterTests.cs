@@ -67,7 +67,7 @@ public class M3uExporterTests
     public void Export_NoFiles_ContentHasOnlyHeader()
     {
         Export(MakeData());
-        Assert.DoesNotContain("#EXTINF:", capturedContent);
+        Assert.Equal("#EXTM3U\r\n#PLAYLIST:My Collection\r\n", capturedContent);
     }
 
     [Fact]
@@ -100,6 +100,22 @@ public class M3uExporterTests
         Export(MakeData(files: [MakeFile(exportedPath: "Files/1.jpg"), file2]));
         Assert.Contains("Files/1.jpg", capturedContent);
         Assert.Contains("Files/2.jpg", capturedContent);
+    }
+
+    [Fact]
+    public void Export_TwoFiles_PreservesExactContentAndOrder()
+    {
+        Export(MakeData(name: "Summer 2020", files:
+        [
+            MakeFile(originalPath: "photos/first photo.jpg", exportedPath: "Files/2.jpg"),
+            MakeFile(originalPath: "videos/second.mp4", exportedPath: "Files/1.mp4", fileType: FileType.Movie)
+        ]));
+
+        Assert.Equal(
+            "#EXTM3U\r\n#PLAYLIST:Summer 2020\r\n" +
+            "#EXTINF:10,photos/first photo.jpg\r\nFiles/2.jpg\r\n" +
+            "#EXTINF:10,videos/second.mp4\r\nFiles/1.mp4\r\n",
+            capturedContent);
     }
 
     // --- Line endings ---
